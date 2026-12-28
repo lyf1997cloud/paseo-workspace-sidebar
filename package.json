@@ -7,7 +7,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/wxblue/paseo-workspace-sidebar.git"
+    "url": "git+https://github.com/lyf1997cloud/paseo-workspace-sidebar.git"
   },
   "files": [
     "paseo-plugin.json",

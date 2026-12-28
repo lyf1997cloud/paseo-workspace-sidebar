@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const plugin = fileURLToPath(new URL("../../", import.meta.url));
 const provider = "sidebar-test-provider";
-const pluginId = "paseo-workspace-sidebar";
+const pluginId = "paseo-sidebar-reorder";
 // Point at an npm CLI entry to run the same suite against another Paseo version.
 const cliEntry = process.env.SIDEBAR_TEST_CLI;
 const executable = cliEntry ? process.execPath : "paseo";

@@ -1,7 +1,7 @@
 {
-  "id": "paseo-workspace-sidebar",
+  "id": "paseo-sidebar-reorder",
   "build": [["npm", "ci", "--omit=dev", "--ignore-scripts"]],
-  "name": "Workspace Sidebar",
+  "name": "Workspace Sidebar · Drag to reorder",
   "icon": "assets/icon.png",
   "media": [
     "assets/screenshots/en-US/desktop.png",
@@ -10,10 +10,10 @@
     "assets/screenshots/en-US/ai-rename.png",
     "assets/screenshots/en-US/host-color.png"
   ],
-  "description": "Browse workspaces and sessions by host, sort projects by recent activity, filter by label, rename with AI, and archive in bulk.",
+  "description": "Drag to reorder workspaces and sessions on this device. Browse workspaces and sessions by host, sort projects by recent activity, filter by label, rename with AI, and archive in bulk.",
   "translations": {
     "zh-CN": {
-      "name": "工作区侧栏",
+      "name": "工作区侧栏 · 拖拽排序",
       "media": [
         "assets/screenshots/zh-CN/desktop.png",
         "assets/screenshots/zh-CN/mobile.png",
@@ -21,7 +21,7 @@
         "assets/screenshots/zh-CN/ai-rename.png",
         "assets/screenshots/zh-CN/host-color.png"
       ],
-      "description": "按主机分组浏览项目、工作区和会话，支持按最近活跃排序、标签筛选、AI 重命名和工作区批量归档。"
+      "description": "支持工作区和会话拖拽排序，顺序保存在当前设备。按主机分组浏览项目、工作区和会话，支持按最近活跃排序、标签筛选、AI 重命名和工作区批量归档。"
     }
   },
   "requirements": {

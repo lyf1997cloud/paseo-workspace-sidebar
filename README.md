@@ -7,6 +7,15 @@
   <img src="assets/screenshots/zh-CN/mobile.png" width="290" alt="移动端浅色侧栏">
 </p>
 
+## 手动排序
+
+这个分支基于 [wxblue 的 Workspace Sidebar](https://github.com/wxblue/paseo-workspace-sidebar)，使用独立插件 ID，可与原版并存。
+
+- 在桌面端拖动行左侧的六点手柄，把会话移到同一工作区内的另一行，或把工作区移到同一项目内的另一行。松开鼠标应用顺序，按 Esc 取消。
+- 点击「⋮」可以上移、下移，或恢复本组默认顺序。窄屏和触屏可直接用菜单。搜索、筛选或多选时暂停手动排序。
+- 置顶项和普通项分别排序。工作区连同下属会话一起移动。顺序保存在本机 Paseo 插件设置中，只记录分组和条目标识，不改变标题、归属或顶部标签页。
+- 切回原版时，在侧边栏设置中选择原来的「工作区与会话」。
+
 ## 安装与启用
 
 先在目标主机开启 Paseo 插件功能。插件代码会在客户端和守护进程上运行，安装前请确认来源可信。
@@ -18,7 +27,7 @@
 ```sh
 npm ci --omit=dev --ignore-scripts
 paseo plugin install "$PWD"
-paseo plugin ls paseo-workspace-sidebar
+paseo plugin ls paseo-sidebar-reorder
 ```
 
 ### 从 Git 安装
@@ -26,10 +35,10 @@ paseo plugin ls paseo-workspace-sidebar
 Git 安装使用仓库中的锁文件安装官方 Node 客户端及其运行依赖，主机需要可执行 npm。Paseo 在安装时跳过依赖的生命周期脚本。
 
 ```sh
-paseo plugin install git:wxblue/paseo-workspace-sidebar
+paseo plugin install git:lyf1997cloud/paseo-workspace-sidebar
 ```
 
-打开 **设置 → 侧边栏 → 侧边栏视图**，选择 **工作区与会话**。支持切换接口的客户端也可在插件详情页点击「使用此侧栏」。要切回原来的视图，可在侧边栏设置中重新选择。
+打开 **设置 → 侧边栏 → 侧边栏视图**，选择 **工作区与会话（拖拽排序）**。支持切换接口的客户端也可在插件详情页点击「使用此侧栏」。要切回原来的视图，可在侧边栏设置中重新选择。
 
 ## 使用
 
@@ -88,7 +97,7 @@ npm test
 npm pack --dry-run --ignore-scripts
 ```
 
-修改本地目录安装的代码后，运行 `paseo plugin reload paseo-workspace-sidebar`。通过 `paseo plugin ls paseo-workspace-sidebar` 核对路径与运行状态。
+修改本地目录安装的代码后，运行 `paseo plugin reload paseo-sidebar-reorder`。通过 `paseo plugin ls paseo-sidebar-reorder` 核对路径与运行状态。
 
 ### 浏览器集成测试
 
