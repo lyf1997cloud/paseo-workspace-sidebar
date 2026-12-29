@@ -93,7 +93,7 @@ function Preview({ theme, layout }: DisplayProps) {
       <View style={{ backgroundColor: colors.surface0, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12 }}>
         {row(0, "storefront", <Icon name="FolderGit2" size={16} color={colors.foregroundMuted} />,
           projectOpen ? undefined : "needs_input", () => setProjectOpen(!projectOpen))}
-        {projectOpen && row(1, `feature/payment (${t("previewTitle")})`,
+        {projectOpen && row(1, t("previewTitle"),
           <Icon name="GitBranch" size={16} color={colors.foregroundMuted} />,
           workspaceOpen ? undefined : "needs_input", () => setWorkspaceOpen(!workspaceOpen))}
         {projectOpen && workspaceOpen && <>

@@ -1,4 +1,4 @@
-Workspace Sidebar groups agent sessions by host, project and workspace. Each workspace has its own row, even with a single session. It shows the branch or folder name followed by the optional workspace title. Collapsing a workspace, project or host keeps its most urgent status visible.
+Workspace Sidebar groups agent sessions by host, project and workspace. Each workspace has its own row, even with a single session. Each row shows the workspace title when available, falling back to the branch or folder name. Collapsing a workspace, project or host keeps its most urgent status visible.
 
 ## Setup
 

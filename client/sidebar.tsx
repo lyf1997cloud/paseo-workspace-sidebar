@@ -40,7 +40,8 @@ import { hostKey, visibleRows, withHostHeaders, workspaceLabel, type HostHeader,
 import { arrangeRows } from "./row-order";
 import { useRowOrder, type RowDrag } from "./use-row-order";
 import { registerRow } from "./web";
-import { sortProjects } from "./tree";
+import { isSidebarProject, sortProjects, workspaceGroupKey, withoutShortcutProjects } from "./tree";
+import { useProjectShortcuts } from "./project-shortcuts";
 import { projectActivity, projectSortPreferences, type ProjectSortOrder } from "./project-sort";
 import { useCompletedTurns } from "./activity";
 
@@ -106,23 +107,23 @@ export function Sidebar({ active, navigation, theme, layout, tasks }: PluginSide
   const [colorTarget, setColorTarget] = useState<{ host: HostHeader; anchor: View; point?: Point } | null>(null);
   const [toolbarPanel, setToolbarPanel] = useState<ToolbarPanel>(null);
   const anchors = useRef(new Map<string, View>()).current;
-  const projects = useProjects({ orderBy: "displayName" });
+  const projects = useProjects({ where: isSidebarProject, orderBy: "displayName" });
   const workspaceGroups = useWorkspaces({
     where: (workspace) => !workspace.background,
-    groupBy: (workspace) => workspace.project.key,
+    groupBy: workspaceGroupKey,
     orderBy: (left, right) => byNewestPin(left.pinnedAt, right.pinnedAt)
       || (right.createdAt ?? "").localeCompare(left.createdAt ?? ""),
   });
   const activityGroups = useWorkspaces({
     where: (workspace) => !workspace.background && workspace.indicator !== "done",
     groupBy: (workspace) => [
-      JSON.stringify([workspace.project.key, workspace.indicator]),
+      JSON.stringify([workspaceGroupKey(workspace), workspace.indicator]),
       JSON.stringify([hostKey(workspace.hostId), workspace.indicator]),
     ],
   });
   const activityWorkspaces = useWorkspaces({
     where: (workspace) => !workspace.background,
-    groupBy: (workspace) => JSON.stringify([workspace.project.key, workspace.lastPromptAt]),
+    groupBy: (workspace) => JSON.stringify([workspaceGroupKey(workspace), workspace.lastPromptAt]),
   });
   const agentGroups = useAgents({
     where: (agent) => !agent.background,
@@ -149,6 +150,8 @@ export function Sidebar({ active, navigation, theme, layout, tasks }: PluginSide
   const groupStatuses = useMemo(() => aggregateGroupStatuses(activityGroups), [activityGroups]);
   const busyWorkspaces = useMemo(() => new Set(activeGroups.map(({ key }) => key)), [activeGroups]);
   const tree = useMemo(() => ({ projects: orderedProjects, workspaces, agents }), [orderedProjects, workspaces, agents]);
+  const shortcuts = useProjectShortcuts();
+  const homeTree = useMemo(() => withoutShortcutProjects(tree, shortcuts), [tree, shortcuts]);
   const [closedGroups, setClosedGroups] = useState(new Set<string>());
   const [openWorkspaces, setOpenWorkspaces] = useState(new Set<string>());
   const [collapsedResults, setCollapsedResults] = useState(new Set<string>());
@@ -368,7 +371,7 @@ export function Sidebar({ active, navigation, theme, layout, tasks }: PluginSide
         projectSort={projectSort} setProjectSort={(order) => void setProjectSort(order)} />
       {expandResults
         ? <FilterResults data={tree} query={query} filters={filters} hosts={hosts}>{renderList}</FilterResults>
-        : renderList(filtering ? filterTree(tree, filters, "", EMPTY_INDEX) : tree)}
+        : renderList(filtering ? filterTree(tree, filters, "", EMPTY_INDEX) : homeTree)}
       {selection && <SelectionBar selection={selection} setSelection={setSelection} hosts={hosts}
         busy={busyWorkspaces} theme={theme} overlay={!!colorTarget || !!toolbarPanel} />}
       <ClickPoint.Provider value={colorTarget?.point ?? (typeof menu?.stage === "object" ? menu.stage.point : undefined)}>

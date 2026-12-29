@@ -240,7 +240,7 @@ test("Workspace Sidebar on two disposable Paseo hosts", async (t) => {
   await expand(page, shop);
   await expand(page, service);
   await row(page, "agent", last).waitFor();
-  await row(page, "workspace", shop).getByText(/feature\/checkout/).waitFor();
+  await row(page, "workspace", shop, "-open").getByText(chinese ? "结账流程" : "Checkout", { exact: true }).waitFor();
   await captureTree(page, row(page, "agent", last), "desktop");
   const projectButton = page.locator('[data-testid^="workspace-tree-project-"][data-testid$="-menu"]').first();
   const projectMenu = await openRowMenu(page, projectButton);
@@ -613,6 +613,7 @@ test("Workspace Sidebar on two disposable Paseo hosts", async (t) => {
   const right = await local.workspace("same-right", "shared", "Right");
   await workspaceButton(left).waitFor();
   await workspaceButton(right).waitFor();
+  await workspaceButton(plain).getByText("Plain", { exact: true }).waitFor();
   await menuButton(plain).click();
   await page.getByTestId("workspace-tree-copy-path").waitFor();
   assert.equal(await page.getByTestId("workspace-tree-copy-branch").count(), 0);

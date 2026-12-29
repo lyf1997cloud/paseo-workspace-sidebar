@@ -2,7 +2,7 @@ import { useAgents, useProjects, useWorkspaces, type PluginHostSummary } from "@
 import { useMemo, type ReactNode } from "react";
 import { filterTree, type SidebarFilters } from "./filter";
 import { sessionStatus, type SessionStatus } from "./status";
-import type { TreeData } from "./tree";
+import { isSidebarProject, type TreeData } from "./tree";
 
 function indexGroups<Ref extends { key: string }, Value>(
   groups: readonly { key: string; items: readonly Ref[] }[],
@@ -22,7 +22,10 @@ export function FilterResults({ data, query, filters, hosts, children }: {
   hosts: readonly PluginHostSummary[];
   children(result: TreeData): ReactNode;
 }) {
-  const projects = useProjects({ groupBy: ({ displayName, rootPath }) => displayName + " " + rootPath });
+  const projects = useProjects({
+    where: isSidebarProject,
+    groupBy: ({ displayName, rootPath }) => displayName + " " + rootPath,
+  });
   const workspaces = useWorkspaces({
     where: (workspace) => !workspace.background,
     groupBy: ({ branch, title, name, directory, labels }) => JSON.stringify([[branch, title, name, directory].join(" "), labels]),

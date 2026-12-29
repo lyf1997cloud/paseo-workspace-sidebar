@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupRefs, hostKey, sortProjects, visibleRows, withHostHeaders, workspaceLabel, type HostHeader } from "../client/tree";
+import { withoutShortcutProjects } from "../client/tree";
+import { groupRefs, hostKey, isSidebarProject, sortProjects, visibleRows, withHostHeaders, workspaceGroupKey, workspaceLabel, type HostHeader } from "../client/tree";
 import { EMPTY_FILTERS, filterTree, type FilterIndex } from "../client/filter";
 import { labelChoices, labelHue } from "../client/labels";
 import { aggregateGroupStatuses, isAgentActive, sessionStatus, type SessionStatus } from "../client/status";
@@ -14,6 +15,75 @@ import type { PluginPaseoApi, WorkspaceRef } from "@getpaseo/plugin/client";
 function ref<Kind extends "project" | "workspace" | "agent">(kind: Kind, id: string, hostId = "one") {
   return { kind, id, hostId, key: hostId + "/" + kind + "/" + id };
 }
+
+test("hide the Paseo Bots project by its private root, not by its display name", () => {
+  const home = "/home/demo/.paseo/plugin-data/personal-assistants/bots";
+  const projects = [
+    { rootPath: home, displayName: "Bot" },
+    { rootPath: "C:\\Paseo\\plugin-data\\personal-assistants\\bots\\", displayName: "Renamed" },
+    { rootPath: "/work/Bot", displayName: "Bot" },
+    { rootPath: "/work/bots", displayName: "bots" },
+    { rootPath: home + "-tools", displayName: "Tools" },
+    { rootPath: home + "/demo", displayName: "Demo" },
+  ];
+  assert.deepEqual(projects.filter(isSidebarProject), projects.slice(2));
+});
+
+test("mounted assistant shortcuts suppress only fully represented projects, preserving search data", () => {
+  const project = ref("project", "project-bots");
+  const other = ref("project", "project-bots", "remote");
+  const workspace = ref("workspace", "ws");
+  const remote = ref("workspace", "ws", "remote");
+  const shortcut = ref("agent", "answer");
+  const keys = new Set([shortcut.key]);
+  const tree = {
+    projects: [project, other],
+    workspaces: new Map([[project.key, [workspace]], [other.key, [remote]]]),
+    agents: new Map([[workspace.key, [shortcut]], [remote.key, [ref("agent", "answer", "remote")]]]),
+  };
+  assert.deepEqual(withoutShortcutProjects(tree, keys).projects, [other]);
+  assert.deepEqual(tree.projects, [project, other]);
+  assert.equal(withoutShortcutProjects(tree, new Set()), tree);
+  tree.agents.set(workspace.key, [shortcut, ref("agent", "other")]);
+  assert.equal(withoutShortcutProjects(tree, keys), tree);
+  tree.agents.set(workspace.key, []);
+  assert.equal(withoutShortcutProjects(tree, keys), tree);
+  tree.agents.set(workspace.key, [shortcut]);
+  tree.workspaces.set(project.key, [workspace, ref("workspace", "empty")]);
+  assert.equal(withoutShortcutProjects(tree, keys), tree);
+});
+
+test("projectless workspaces stay expandable and searchable without revealing filtered projects", () => {
+  const project = ref("project", "main");
+  const normal = ref("workspace", "local");
+  const solo = ref("workspace", "standalone");
+  const remote = ref("workspace", "standalone", "two");
+  const child = ref("agent", "answer");
+  const tree = {
+    projects: [project],
+    workspaces: new Map([
+      [workspaceGroupKey({ hostId: normal.hostId, project }), [normal]],
+      [workspaceGroupKey({ hostId: solo.hostId, project: null }), [solo]],
+      [workspaceGroupKey({ hostId: remote.hostId, project: null }), [remote]],
+      ["hidden-project", [ref("workspace", "hidden")]],
+    ]),
+    agents: new Map([[solo.key, [child]]]),
+  };
+  const index: FilterIndex = {
+    projectText: new Map(), workspaceText: new Map(), workspaceLabels: new Map(),
+    session: new Map([[child.key, { text: "answer", provider: "codex", status: "running" }]]),
+  };
+  function rows(filters = EMPTY_FILTERS, query = "", open = new Set<string>()) {
+    const result = filterTree(tree, filters, query, index);
+    return visibleRows(result.projects, result.workspaces, result.agents, new Set(), open, query ? new Set() : undefined)
+      .map(({ ref }) => ref);
+  }
+  assert.deepEqual(rows(), [solo, remote, project, normal]);
+  assert.deepEqual(rows({ ...EMPTY_FILTERS, hosts: ["one"] }, "", new Set([solo.key])), [solo, child, project, normal]);
+  assert.deepEqual(rows({ ...EMPTY_FILTERS, projects: [project.key] }), [project, normal]);
+  assert.deepEqual(rows(EMPTY_FILTERS, "answer"), [solo, child]);
+  assert.deepEqual(rows({ ...EMPTY_FILTERS, hosts: ["two"] }, "answer"), []);
+});
 
 test("ranges use the visible host order and retain hidden selections", () => {
   const a = ref("workspace", "same", "one");
@@ -89,13 +159,16 @@ test("batch archive protects background work even when an unread error masks act
   assert.deepEqual(calls, [row.id]);
 });
 
-test("workspace labels preserve the branch and append only a populated title", () => {
+test("workspace labels prefer a custom title and keep the branch or folder as the rename placeholder", () => {
   const workspace = { branch: "feature/payment", title: "支付重试", directory: "D:\\checkout\\gateway", name: "legacy" };
-  assert.deepEqual(workspaceLabel(workspace), { base: "feature/payment", label: "feature/payment (支付重试)" });
+  assert.deepEqual(workspaceLabel(workspace), { base: "feature/payment", label: "支付重试" });
   assert.equal(workspaceLabel({ ...workspace, title: null }).label, "feature/payment");
   assert.equal(workspaceLabel({ ...workspace, title: " \t " }).label, "feature/payment");
-  assert.equal(workspaceLabel({ ...workspace, branch: null }).label, "gateway (支付重试)");
-  assert.equal(workspaceLabel({ ...workspace, branch: null, directory: "/src/folder/" }).label, "folder (支付重试)");
+  const local = { ...workspace, branch: null };
+  assert.deepEqual(workspaceLabel(local), { base: "gateway", label: "支付重试" });
+  assert.equal(workspaceLabel({ ...local, title: " gateway " }).label, "gateway");
+  assert.equal(workspaceLabel({ ...local, title: null }).label, "gateway");
+  assert.equal(workspaceLabel({ ...local, title: " ", directory: "/src/folder/" }).label, "folder");
 });
 
 test("workspaces stay distinct and every session is a third-level row", () => {

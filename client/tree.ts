@@ -23,6 +23,41 @@ export interface TreeData {
   agents: Groups<AgentRef>;
 }
 
+// Never hide an unrelated chat, an empty workspace, or a project that merely
+// has the same display name. A shortcut is only present while its tile is mounted.
+export function withoutShortcutProjects(tree: TreeData, shortcuts: ReadonlySet<string>): TreeData {
+  if (!shortcuts.size) return tree;
+  const projects = tree.projects.filter(project => {
+    const children = tree.workspaces.get(project.key);
+    return !children?.length || children.some(workspace => {
+      const sessions = tree.agents.get(workspace.key);
+      return !sessions?.length || sessions.some(session => !shortcuts.has(session.key));
+    });
+  });
+  return projects.length === tree.projects.length ? tree : { ...tree, projects };
+}
+
+// Standalone workspaces have no project. Scope their order and status to the
+// host without creating a fake ProjectRef that could open a project menu.
+export function workspaceGroupKey({ hostId, project }: { hostId: string; project: { key: string } | null }) {
+  return project?.key ?? "standalone:" + hostId;
+}
+
+export function* standaloneGroups(workspaces: Groups<WorkspaceRef>) {
+  for (const [key, items] of workspaces) {
+    const first = items[0];
+    if (first && key === workspaceGroupKey({ hostId: first.hostId, project: null })) {
+      yield { key, hostId: first.hostId, items };
+    }
+  }
+}
+
+// Paseo Bots owns this background project. Its assistants have their own sidebar entry.
+export function isSidebarProject({ rootPath }: { rootPath: string }) {
+  const path = rootPath.replaceAll("\\", "/").replace(/\/+$/, "");
+  return !path.endsWith("/plugin-data/personal-assistants/bots");
+}
+
 export function groupRefs<Ref>(
   groups: readonly { key: string; items: readonly Ref[] }[],
 ): Groups<Ref> {
@@ -50,12 +85,7 @@ export function visibleRows(
   collapsedResults?: ReadonlySet<string>,
 ): TreeRow[] {
   const rows: TreeRow[] = [];
-  for (const project of projects) {
-    const children = workspaces.get(project.key) ?? [];
-    const expanded = children.length > 0 && !(collapsedResults ?? closedProjects).has(project.key);
-    rows.push({ ref: project, expandable: children.length > 0, expanded });
-    if (!expanded) continue;
-
+  function addWorkspaces(children: readonly WorkspaceRef[]) {
     for (const workspace of children) {
       const sessions = agents.get(workspace.key) ?? [];
       const workspaceExpanded = sessions.length > 0 && (collapsedResults
@@ -68,6 +98,13 @@ export function visibleRows(
         rows.push({ ref: session, expandable: false, expanded: false });
       }
     }
+  }
+  for (const group of standaloneGroups(workspaces)) addWorkspaces(group.items);
+  for (const project of projects) {
+    const children = workspaces.get(project.key) ?? [];
+    const expanded = children.length > 0 && !(collapsedResults ?? closedProjects).has(project.key);
+    rows.push({ ref: project, expandable: children.length > 0, expanded });
+    if (expanded) addWorkspaces(children);
   }
   return rows;
 }
@@ -120,5 +157,5 @@ export function workspaceLabel(workspace: {
   const directoryName = workspace.directory.split(/[\\/]/).filter(Boolean).at(-1);
   const base = workspace.branch?.trim() || directoryName || workspace.name;
   const title = workspace.title?.trim();
-  return { base, label: title ? `${base} (${title})` : base };
+  return { base, label: title || base };
 }

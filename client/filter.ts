@@ -1,5 +1,5 @@
 import type { SessionStatus } from "./status";
-import type { TreeData } from "./tree";
+import { standaloneGroups, type TreeData } from "./tree";
 import { labelKey } from "./labels";
 
 export interface SidebarFilters {
@@ -34,14 +34,16 @@ export function filterTree({ projects, workspaces, agents }: TreeData, filters: 
 
   const allowedProjects = projects.filter((project) =>
     (!hosts.size || hosts.has(project.hostId)) && (!selectedProjects.size || selectedProjects.has(project.key)));
-  if (tokens.length === 0 && !sessionsOnly && !labels.size) return { projects: allowedProjects, workspaces, agents };
+  const onlyGroups = tokens.length === 0 && !sessionsOnly && !labels.size;
+  if (onlyGroups && !hosts.size && !selectedProjects.size) return { projects: allowedProjects, workspaces, agents };
 
   const keptProjects: typeof allowedProjects = [];
   const keptWorkspaces: Map<string, NonNullable<ReturnType<typeof workspaces.get>>> = new Map();
   const keptAgents: Map<string, NonNullable<ReturnType<typeof agents.get>>> = new Map();
-  for (const project of allowedProjects) {
-    const projectText = index.projectText.get(project.key) ?? "";
-    const projectWorkspaces = (workspaces.get(project.key) ?? []).filter((workspace) => {
+  function matchingWorkspaces(key: string, projectText: string) {
+    const items = workspaces.get(key) ?? [];
+    if (onlyGroups) return items;
+    return items.filter((workspace) => {
       const names = index.workspaceLabels.get(workspace.key) ?? [];
       if (labels.size) {
         const keys = names.map(labelKey).filter(Boolean);
@@ -58,10 +60,21 @@ export function filterTree({ projects, workspaces, agents }: TreeData, filters: 
       keptAgents.set(workspace.key, workspaceAgents);
       return workspaceAgents.length > 0 || (!sessionsOnly && matchesText(workspaceText));
     });
+  }
+  if (!selectedProjects.size) {
+    for (const { key, hostId } of standaloneGroups(workspaces)) {
+      if (hosts.size && !hosts.has(hostId)) continue;
+      const items = matchingWorkspaces(key, "");
+      if (items.length) keptWorkspaces.set(key, items);
+    }
+  }
+  for (const project of allowedProjects) {
+    const projectText = index.projectText.get(project.key) ?? "";
+    const projectWorkspaces = matchingWorkspaces(project.key, projectText);
     if (projectWorkspaces.length || (!sessionsOnly && !labels.size && matchesText(projectText))) {
       keptProjects.push(project);
       keptWorkspaces.set(project.key, projectWorkspaces);
     }
   }
-  return { projects: keptProjects, workspaces: keptWorkspaces, agents: keptAgents };
+  return { projects: keptProjects, workspaces: keptWorkspaces, agents: onlyGroups ? agents : keptAgents };
 }
